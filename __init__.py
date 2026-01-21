@@ -4,10 +4,10 @@ from BaseClasses import Tutorial
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, components, launch_subprocess, Type
 from .Items import APSTItem, APSTItemData, get_items_by_category, item_table
-from .Locations import APSTLocation, location_table, full_location_table
+from .Locations import APSTLocation, location_table
 from .Options import apst_option_groups, APSkillTreeOptions
 from .Regions import create_regions
-from .Rules import set_rules, create_extra_walls, goal_rule, wall_rule
+from .Rules import set_rules, goal_rule
 import random
 
 
@@ -40,11 +40,15 @@ class APSkillTreeWorld(World):
     options: APSkillTreeOptions
 
     item_name_to_id = {name: data.address for name, data in item_table.items()}
-    location_name_to_id = {name: data.address for name, data in full_location_table.items()}
+    location_name_to_id = {name: data.address for name, data in location_table.items()}
 
     #ut_can_gen_without_yaml = True
 
+    def generate_early(self):
 
+        tree_type = self.options.tree_formation.value
+    
+    self.extra_walls_table = create_extra_walls(self)
     #def get_setting(self, name: str):
     #    return getattr(self.multiworld, name)[self.player]
 
@@ -64,11 +68,9 @@ class APSkillTreeWorld(World):
             # Categories to be ignored, they will be added in a later stage.
             if data.category == "Junk":
                 continue
-            if data.category == "Traps":
-                continue
-            
+
             # Add items in universal categories to the pool
-            if (data.category == "Things"):
+            if (data.category == "Points"):
                 item_pool += [self.create_item(name) for _ in range(0, quantity)]
 
         # Fill any empty locations with filler items.

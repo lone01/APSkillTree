@@ -22,12 +22,13 @@ def get_items_by_category(category: str) -> Dict[str, APSTItemData]:
 
 item_table: Dict[str, APSTItemData] = {
 
-	# Switches
-	"Red Switch":			APSTItemData("Points", 2001,ItemClassification.progression_skip_balancing),
+	# Skill Point Bundles
+	"1 Skill Point":			APSTItemData("Point Bundle", 2001,ItemClassification.progression_skip_balancing),
+	"2 Skill Points":			APSTItemData("Point Bundle", 2002,ItemClassification.progression_skip_balancing),
 
 	# Junk
 
-	"Filler": APSTItemData("Junk", 2002,ItemClassification.filler, weight = 10),
+	"Filler": APSTItemData("Junk", 2501,ItemClassification.filler, weight = 10),
 
 }
 

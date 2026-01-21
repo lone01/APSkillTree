@@ -18,14 +18,9 @@ def get_locations_by_category(category: str) -> Dict[str, APSTLocationData]:
 	return location_dict
 
 location_table: Dict[str, APSTLocationData] = {
-	"Node 1":		APSTLocationData("Node",   255049),
+	"Node 1":		APSTLocationData("Node",   3001),
 	
 }
 
 
-full_location_table: Dict[str, APSTLocationData] = {}
-full_location_table.update(location_table)
-
 # event_location_table: Dict[str, APSTLocationData] = {}
-# Also dont knwo what the fuck this is either mun ^^^
-# i actually know what it does now but i like this comment so i'm leaving it :3

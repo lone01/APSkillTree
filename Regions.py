@@ -2,7 +2,7 @@ from typing import Dict, List, NamedTuple, Optional
 
 from BaseClasses import MultiWorld, Region, Entrance
 from worlds.AutoWorld import World
-from .Locations import APSTLocation, location_table, cat_location_table, strange_cat_location_table, costume_location_table, hidden_costume_location_table, get_locations_by_category
+from .Locations import APSTLocation, location_table, get_locations_by_category
 from .Options import APSkillTreeOptions
 
 class APSTRegionData(NamedTuple):
