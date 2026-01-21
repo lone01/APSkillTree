@@ -4,23 +4,40 @@ from Options import Choice, Range, PerGameCommonOptions
 
 # Numbers are being very heavily fudged throughout this. Open to changing anything. 
 
+MAX_NODE_COUNT = 1000
 MAX_TREE_DEPTH = 10
 MAX_TREE_LEAVES = 4
 MAX_TREE_WIDTH = 200
 MAX_FORESIGHT = 10
+MAX_NODE_PRICE = 100
 MAX_POINT_BUNDLES = 2000
 MAX_POINTS_PER_BUNDLE = 100
 
 
+#TODO include links to reference images for graphs
 class TreeFormation(Choice):
     """
     What shape the upgrade tree takes as you progress from the starting node.
     """
     display_name = "Tree Formation"
-    option_triangular = 0
-    option_rectangular = 1
-    option_circular = 2
+    option_pyramid = 0
+    option_reverse_pyramid = 1
+    option_rectangular = 2
+    option_diamond = 3
+    option_rectangular = 4
+    option_irregular1 = 5
+    option_irregular2 = 6
+    option_irregular3 = 7
 
+class NodeCount(Range):
+    """
+    The total number of nodes that the graph will contain. This number will be strictly adhered to, which
+    means that the following options will be bent in order to make sure that the node count is followed. 
+    """
+    display_name = "Node Count"
+    range_start = 10
+    range_end = MAX_NODE_COUNT
+    default = 100
 
 class TreeDepth(Range):
     """
@@ -64,6 +81,15 @@ class Foresight(Range):
     default = 1
 
 
+class NodePrice(Range):
+    """
+    The price (in upgrade points) to unlock each node.
+    """
+    display_name = "Node Price"
+    range_start = 1
+    range_end = MAX_NODE_PRICE
+    default = 5
+
 class NumberOfPointBundles(Range):
     """
     The (maximum) number of upgrade point bundles; items that give you 1 or more upgrade points.
@@ -87,10 +113,12 @@ class MinimumUpgradePointsPerBundle(Range):
 @dataclass
 class APSkillTreeOptions(PerGameCommonOptions):
     tree_formation: TreeFormation
+    node_count: NodeCount
     tree_depth: TreeDepth
     tree_leaves: TreeLeaves
     tree_width: TreeWidth
     foresight: Foresight
+    node_price: NodePrice
     number_of_point_bundles: NumberOfPointBundles
     minimum_upgrade_points_per_bundle: MinimumUpgradePointsPerBundle
 
