@@ -21,7 +21,7 @@ class APSkillTreeWebWorld(WebWorld):
         language="English",
         file_name="guide_en.md",
         link="guide/en",
-        authors=["lone"]
+        authors=["lone","philbob","aletchs"]
     )
 
     tutorials = [setup_en]
@@ -45,12 +45,7 @@ class APSkillTreeWorld(World):
     #ut_can_gen_without_yaml = True
 
     def generate_early(self):
-
         tree_type = self.options.tree_formation.value
-    
-    self.extra_walls_table = create_extra_walls(self)
-    #def get_setting(self, name: str):
-    #    return getattr(self.multiworld, name)[self.player]
 
     def fill_slot_data(self) -> dict:
         slot_data_dict = {option_name: self.get_setting(option_name).value for option_name in apskilltree_options}
@@ -70,7 +65,7 @@ class APSkillTreeWorld(World):
                 continue
 
             # Add items in universal categories to the pool
-            if (data.category == "Points"):
+            if (data.category == "PointBundles"):
                 item_pool += [self.create_item(name) for _ in range(0, quantity)]
 
         # Fill any empty locations with filler items.
