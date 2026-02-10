@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Radial Button Tree</title>
+
+  <style>
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: #111;
+    }
+	
+    #tab-container {
+      position: fixed;
+      top: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+	  
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 100;
+    }
+    
+    .tab-bar {
+      display: flex;
+	  flex-direction: row;
+	  justify-content: center;
+    }
+    
+    .tab {
+      background: #1a1a1a;
+      color: #bbb;
+      border: 1px solid #333;
+	  border-radius: 0px;
+      box-sizing: border-box;
+	  flex: 0 0 120px;
+	  transform: translate(0%, 0%);
+    
+      position: relative;
+      padding: 6px 0;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    
+    .tab.active {
+      background: #333;
+      color: #fff;
+      border-color: #888;
+    }
+	
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0;
+      background: #aaa;
+    }
+	
+    .tab:hover {
+      background: #242424;
+    }
+    
+    .panel-container {
+      position: relative;
+      flex: 1;
+    }
+    
+    .panel {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+    
+    .panel.active {
+      display: block;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #111;
+      overflow: hidden;
+    }
+
+    /* Full-page interaction surface */
+    #container {
+      position: absolute;
+	    z-index: 1;
+      inset: 0;
+      background: #111;
+      cursor: grab;
+	  
+	  pointer-events: auto;
+    }
+
+    #container:active {
+      cursor: grabbing;
+    }
+
+    #viewport {
+      position: relative;
+      width: 700px;
+      height: 700px;
+      transform-origin: 0 0;
+    }
+
+    svg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #tree {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+
+    button {
+      position: absolute;
+      border: none;
+      color: white;
+      font-size: 10px;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #333;
+
+      transition:
+        transform 250ms ease,
+        border-radius 250ms ease,
+        background-color 200ms ease;
+    }
+
+    button span {
+      display: inline-block;
+      pointer-events: none;
+      transition: transform 250ms ease;
+    }
+
+    #homeButton {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+    
+      width: 36px;
+      height: 36px;
+
+      z-index: 1;
+    
+      padding: 0;
+      border: 1px solid #777;
+      border-radius: 6px;
+      background: #141414;
+    
+      cursor: pointer;
+    }
+    
+    #homeButton .home-inner {
+      width: 100%;
+      height: 100%;
+    
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    
+      transform-origin: 50% 50%;
+      will-change: transform;
+    
+      transition: transform 160ms ease;
+    }
+    
+    #homeButton:hover .home-inner {
+      transform: scale(1.12);
+    }
+    
+    #homeButton:active .home-inner {
+      transform: scale(1.06);
+    }
+    
+    #homeButton .home-icon {
+      width: 16px;
+      height: 16px;
+    
+      fill: none;
+      stroke: #f0f0f0;
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+    
+    #homeButton:hover .home-icon {
+      stroke: #ffffff;
+    }
+  </style>
+</head>
+
+<body>
+<div id="app">
+  <div id="tab-container">
+    <div class="tab-bar top-tabs">
+      <button class="tab active" data-target="connection-panel">Connection</button>
+      <button class="tab" data-target="settings-panel">Settings</button>
+    </div>
+    <div class="tab-bar bottom-tabs" id="tree-tabs"></div>
+  </div>
+  <div class="panel-container">
+    <div class="panel" id="connection-panel">
+      <!-- empty for now -->
+    </div>
+
+    <div class="panel" id="settings-panel">
+      <!-- empty for now -->
+    </div>
+  </div>
+	<div class="panel" id = "tree-panels">
+    <div id="container">
+      <div id="viewport">
+        <svg id="connections"></svg>
+        <div id="tree"></div>
+      </div>
+    </div>
+    <button id="homeButton" aria-label="Home">
+      <div class="home-inner">
+        <svg
+          class="home-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="false"
+        >
+          <path d="
+            M5 12
+            L12 5
+            L19 12
+            V20
+            H5
+            Z
+          "/>
+        </svg>
+      </div>
+    </button>
+  </div>
+</div>
+
+<script>
+  /* =====================================================
+     DOM
+     ===================================================== */
+  
+  const container = document.getElementById("container");
+  const viewport  = document.getElementById("viewport");
+  const tree      = document.getElementById("tree");
+  const svg       = document.getElementById("connections");
+  const homeButton = document.getElementById("homeButton");
+  
+
+  /* =====================================================
+     TREE TAB GENERATOR
+     ===================================================== */
+  
+  const treeTabs = document.getElementById("tree-tabs");
+  
+  let treeCount = 0;
+  
+  function addTree(name) {
+    const tab = document.createElement("button");
+    tab.className = "tab";
+    tab.textContent = name;
+  
+    treeTabs.appendChild(tab);
+  
+	tab.dataset.target="tree-panels"
+  }
+  
+  addTree("Tree 1");
+  addTree("Tree 2");
+  addTree("Tree 3");
+  
+  /* =====================================================
+     PANEL SELECTOR
+     ===================================================== */
+	 
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      const targetId = tab.dataset.target;
+	  // Ignore if button already selected
+	  if(tab.classList.contains("active")) return;
+      // Deactivate ALL tabs
+      document.querySelectorAll(".tab")
+        .forEach(t => t.classList.remove("active"));
+  
+      tab.classList.add("active");
+  
+      // Hide all panels
+      document.querySelectorAll(".panel")
+        .forEach(p => p.classList.remove("active"));
+	  // reset graph pan
+	  view.x = window.innerWidth / 2 - 350*view.scale;
+      view.y = window.innerHeight / 2 - 350*view.scale;
+      // Show target panel
+      document.getElementById(targetId).classList.add("active");
+    });
+	tab.addEventListener("mousedown", e => e.stopPropagation());
+  });
+  
+  /* =====================================================
+     HOME BUTTON 
+     ===================================================== */
+	 
+  homeButton.addEventListener("click", () => {
+    // Cancel inertia immediately
+    panVX = 0;
+    panVY = 0;
+    isPanning = false;
+  
+    homeAnimating = true;
+    requestAnimationFrame(animateHome);
+  });
+  
+  /* =====================================================
+     CAMERA (SCREEN SPACE ONLY)
+     ===================================================== */
+  
+  const view = { x: 0, y: 0, scale: 1 };
+  const CENTER = { x: 350, y: 350 };
+  
+  function applyViewTransform() {
+    viewport.style.transform =
+      `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+  }
+  
+  /* Initial camera placement */
+  view.x = window.innerWidth / 2 - 350;
+  view.y = window.innerHeight / 2 - 350;
+  
+  applyViewTransform();
+  
+  /* =====================================================
+     ZOOM (CURSOR-ANCHORED)
+     ===================================================== */
+  
+  container.addEventListener("wheel", e => {
+    e.preventDefault();
+  
+    const rect = container.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+  
+    const worldX = (mouseX - view.x) / view.scale;
+    const worldY = (mouseY - view.y) / view.scale;
+  
+    const zoomDelta = -e.deltaY * 0.001;
+    const newScale = Math.max(0.2, Math.min(3.0, view.scale + zoomDelta));
+  
+    view.x = mouseX - worldX * newScale;
+    view.y = mouseY - worldY * newScale;
+    view.scale = newScale;
+  
+    applyViewTransform();
+  }, { passive: false });
+  
+  /* =====================================================
+     PAN (LINEAR + INERTIA)
+     ===================================================== */
+  
+  let isPanning = false;
+  let last = { x: 0, y: 0 };
+  let panVX = 0;
+  let panVY = 0;
+  let lastMoveTime = 0;
+  
+  container.addEventListener("mousedown", e => {
+    isPanning = true;
+	dragDistance = 0;
+    panVX = 0;
+    panVY = 0;
+    last.x = e.clientX;
+    last.y = e.clientY;
+  });
+  
+  window.addEventListener("mousemove", e => {
+    if (!isPanning) return;
+  
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+  
+    view.x += dx;
+    view.y += dy;
+  
+    panVX = dx;
+    panVY = dy;
+
+    lastMoveTime = performance.now();
+  
+    last.x = e.clientX;
+    last.y = e.clientY;
+  
+    applyViewTransform();
+  });
+  
+  window.addEventListener("mouseup", () => {
+    isPanning = false;
+  
+    const now = performance.now();
+    const timeSinceMove = now - lastMoveTime;
+  
+    // If the mouse was stationary for too long, kill inertia
+    if (timeSinceMove > 120) {
+      panVX = 0;
+      panVY = 0;
+    } else {
+      // Otherwise allow a small inertial carry-through
+      panVX *= 1.2;
+      panVY *= 1.2;
+    }
+  });
+  
+  /* =====================================================
+     INERTIA (GRAPH-CENTER BIAS)
+     ===================================================== */
+  
+  const PAN_FRICTION = 0.88;
+  const CENTER_DRIFT_RATIO_X = 0.45;
+  const CENTER_DRIFT_RATIO_Y = 0.45;
+  const CENTER_RESISTANCE = 0.005;
+  const VELOCITY_EPSILON = 0.01;
+  
+  function applyCenterBias(screenOffset, velocity, softLimit) {
+    if (
+      Math.abs(screenOffset) > softLimit &&
+      Math.sign(screenOffset) === Math.sign(velocity)
+    ) {
+      const excess = Math.abs(screenOffset) - softLimit;
+      return velocity * Math.exp(-excess * CENTER_RESISTANCE);
+    }
+    return velocity;
+  }
+  
+  function inertiaTick() {
+    if (!isPanning) {
+      const graphCenterScreenX = CENTER.x * view.scale + view.x;
+      const graphCenterScreenY = CENTER.y * view.scale + view.y;
+  
+      const screenCenterX = window.innerWidth / 2;
+      const screenCenterY = window.innerHeight / 2;
+  
+      const offsetX = graphCenterScreenX - screenCenterX;
+      const offsetY = graphCenterScreenY - screenCenterY;
+  
+      const softLimitX = window.innerWidth * CENTER_DRIFT_RATIO_X;
+      const softLimitY = window.innerHeight * CENTER_DRIFT_RATIO_Y;
+  
+      panVX = applyCenterBias(offsetX, panVX, softLimitX);
+      panVY = applyCenterBias(offsetY, panVY, softLimitY);
+  
+      view.x += panVX;
+      view.y += panVY;
+  
+      panVX *= PAN_FRICTION;
+      panVY *= PAN_FRICTION;
+  
+      if (Math.abs(panVX) < VELOCITY_EPSILON) panVX = 0;
+      if (Math.abs(panVY) < VELOCITY_EPSILON) panVY = 0;
+  
+      applyViewTransform();
+    }
+  
+    requestAnimationFrame(inertiaTick);
+  }
+  
+  requestAnimationFrame(inertiaTick);
+  
+  /* =====================================================
+     HOME VIEW (SMOOTH RESET)
+     ===================================================== */
+  
+  const HOME_VIEW = {
+    x: window.innerWidth / 2 - CENTER.x,
+    y: window.innerHeight / 2 - CENTER.y,
+    scale: 1
+  };
+  
+  let homeAnimating = false;
+  
+  const HOME_LERP = 0.12; // smaller = slower, smoother
+  
+  function animateHome() {
+    if (!homeAnimating) return;
+  
+    view.x += (HOME_VIEW.x - view.x) * HOME_LERP;
+    view.y += (HOME_VIEW.y - view.y) * HOME_LERP;
+    view.scale += (HOME_VIEW.scale - view.scale) * HOME_LERP;
+  
+    // Stop when close enough
+    if (
+      Math.abs(view.x - HOME_VIEW.x) < 0.5 &&
+      Math.abs(view.y - HOME_VIEW.y) < 0.5 &&
+      Math.abs(view.scale - HOME_VIEW.scale) < 0.001
+    ) {
+      view.x = HOME_VIEW.x;
+      view.y = HOME_VIEW.y;
+      view.scale = HOME_VIEW.scale;
+      homeAnimating = false;
+    }
+  
+    applyViewTransform();
+    requestAnimationFrame(animateHome);
+  }
+  
+  /* ======================
+     INPUT DATA
+     ====================== */
+
+  const nodeNamesByDepth = {
+    0: ["0_0","0_1","0_2","0_3","0_4","0_5"],
+    1: ["1_0","1_1","1_2","1_3","1_4"],
+    2: ["2_0","2_1","2_2","2_3"],
+    3: ["3_0","3_1","3_2"],
+    4: ["4_0","4_1"],
+    5: ["5_0"]
+  };
+
+  const connections = [
+    ["0_0","1_0"], ["0_1","1_0"], ["0_1","1_1"], ["0_2","1_1"],
+    ["0_2","1_2"], ["0_3","1_2"], ["0_3","1_3"], ["0_4","1_3"],
+    ["0_4","1_4"], ["0_5","1_4"], ["1_0","2_0"], ["1_1","2_0"],
+    ["1_1","2_1"], ["1_2","2_1"], ["1_2","2_2"], ["1_3","2_2"],
+    ["1_3","2_3"], ["1_4","2_3"], ["2_0","3_0"], ["2_1","3_0"],
+    ["2_1","3_1"], ["2_2","3_1"], ["2_2","3_2"], ["2_3","3_2"],
+    ["3_0","4_0"], ["3_1","4_0"], ["3_1","4_1"], ["3_2","4_1"],
+    ["4_0","5_0"], ["4_1","5_0"]
+  ];
+
+  /* ======================
+     LAYOUT PARAMETERS
+     ====================== */
+
+  const BASE_RADIUS = 100;
+  const RADIUS_STEP = 70;
+  const RADIUS_DECAY = 0.9;
+
+  const BASE_SIZE = 44;
+  const SIZE_DECAY = 0.9;
+
+  const PYR_SPINE_ANGLE = - Math.PI / 2;
+  const PYR_ANGLE_SPREAD = Math.PI * 3 / 4;
+  const PYR_ANGLE_SPREAD_DECAY = 0.7;
+
+  const RPYR_SPINE_ANGLE = - Math.PI / 2;
+  const RPYR_ANGLE_SPREAD = Math.PI * 3 / 4;
+  const RPYR_ANGLE_SPREAD_EXPANSION = 1.3;
+
+  const DIAM_SPINE_ANGLE = - Math.PI / 2;
+  const DIAM_ANGLE_SPREAD = Math.PI * 3 / 4;
+  const DIAM_ANGLE_SPREAD_DECAY = 0.7;
+  const DIAM_ANGLE_SPREAD_EXPANSION = 1.3;
+
+
+  /* ======================
+     TREE CLASS
+     ====================== */
+  class Tree {
+
+    constructor(nodeNamesByDepth, connections, type){
+      this.nodeNamesByDepth = nodeNamesByDepth;
+      this.connections = connections
+      switch(type){
+        case "PYR":
+          break;
+        case "RPYR":
+          break;
+        case "DIAM":
+          break;
+        case "RNDM":
+          break;
+        
+      }
+    }
+
+  }
+  /* ======================
+     GRAPH STRUCTURE
+     ====================== */
+
+  const adjacency = {};
+  const childrenByNode = {};
+
+  connections.forEach(([a, b]) => {
+    adjacency[a] ??= [];
+    adjacency[b] ??= [];
+    adjacency[a].push(b);
+    adjacency[b].push(a);
+
+    const da = Number(a.split("_")[0]);
+    const db = Number(b.split("_")[0]);
+    if (da + 1 === db) {
+      childrenByNode[a] ??= [];
+      childrenByNode[a].push(b);
+    }
+  });
+
+  /* ======================
+     NODE STATE
+     ====================== */
+
+  const nodeState = {};
+  Object.keys(adjacency).forEach(id => nodeState[id] = "idle");
+  nodeNamesByDepth[0].forEach(id => nodeState[id] = "pressable");
+
+  /* ======================
+     ANGLES
+     ====================== */
+
+  const nodeAngles = {};
+
+  Object.keys(nodeNamesByDepth).forEach(depth => {
+    const d = Number(depth);
+    const nodes = nodeNamesByDepth[depth];
+
+    if (d === 0) {
+      const step = PYR_ANGLE_SPREAD / Math.max(1, nodes.length - 1);
+      nodes.forEach((id, i) => {
+        nodeAngles[id] =
+          PYR_SPINE_ANGLE + (i - (nodes.length - 1) / 2) * step;
+      });
+      return;
+    }
+
+    const scored = nodes.map(id => {
+      const prev = adjacency[id].filter(n =>
+        n.startsWith((d - 1) + "_")
+      );
+      const avg = prev.length
+        ? prev.reduce((s, n) => s + nodeAngles[n], 0) / prev.length
+        : PYR_SPINE_ANGLE;
+      return { id, avg };
+    }).sort((a, b) => a.avg - b.avg);
+
+    const spread = PYR_ANGLE_SPREAD * Math.pow(PYR_ANGLE_SPREAD_DECAY, d);
+    const step = spread / Math.max(1, scored.length - 1);
+
+    scored.forEach((n, i) => {
+      nodeAngles[n.id] =
+        PYR_SPINE_ANGLE + (i - (scored.length - 1) / 2) * step;
+    });
+  });
+
+  /* ======================
+     UI & INTERACTION
+     ====================== */
+
+  const buttons = {};
+  const nodePositions = {};
+
+  function updateButtonVisual(id) {
+    const btn = buttons[id];
+    const span = btn.querySelector("span");
+
+    if (nodeState[id] === "idle") {
+      btn.style.background = "#333";
+      btn.disabled = true;
+      btn.style.transform = "translate(-50%, -50%) scale(1)";
+      btn.style.borderRadius = "50%";
+      span.style.transform = "rotate(0deg)";
+    }
+
+    if (nodeState[id] === "pressable") {
+      btn.style.background = "#4caf50";
+      btn.disabled = false;
+      btn.style.transform = "translate(-50%, -50%) scale(1)";
+      btn.style.borderRadius = "50%";
+      span.style.transform = "rotate(0deg)";
+    }
+
+    if (nodeState[id] === "complete") {
+      btn.style.background = "#2196f3";
+      btn.disabled = true;
+      btn.style.transform =
+        "translate(-50%, -50%) rotate(45deg) scale(0.53)";
+      btn.style.borderRadius = "0";
+      span.style.transform = "rotate(-45deg)";
+    }
+  }
+
+  function handlePress(id) {
+    if (nodeState[id] !== "pressable") return;
+
+    nodeState[id] = "complete";
+    updateButtonVisual(id);
+
+    (childrenByNode[id] || []).forEach(child => {
+      if (nodeState[child] === "idle") {
+        nodeState[child] = "pressable";
+        updateButtonVisual(child);
+      }
+    });
+  }
+
+  function createButton(x, y, id, size) {
+    const btn = document.createElement("button");
+    btn.innerHTML = `<span>${id}</span>`;
+    btn.style.left = `${x}px`;
+    btn.style.top = `${y}px`;
+    btn.style.width = `${size}px`;
+    btn.style.height = `${size}px`;
+    btn.style.fontSize = `${Math.max(8, size * 0.22)}px`;
+	
+	let activeButton = null;
+	let buttonPressValid = false;
+
+	btn.addEventListener("mousedown", e => {
+      e.stopPropagation();
+	  
+	  activeButton = id;
+	  buttonPressValid = true;
+    });
+	btn.addEventListener("mouseleave", () => {
+      if (activeButton === id) {
+        buttonPressValid = false;
+      }
+    });
+	btn.addEventListener("mouseup", e => {
+      if (
+        activeButton === id &&
+        buttonPressValid
+      ) {
+        handlePress(id);
+      }
+    
+      activeButton = null;
+      buttonPressValid = false;
+    });
+	
+	
+
+    tree.appendChild(btn);
+    buttons[id] = btn;
+
+    updateButtonVisual(id);
+  }
+
+  function connect(a, b) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", a.x);
+    line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x);
+    line.setAttribute("y2", b.y);
+    line.setAttribute("stroke", "#555");
+    line.setAttribute("stroke-width", "2");
+    svg.appendChild(line);
+  }
+
+  /* ======================
+     POSITION & DRAW
+     ====================== */
+
+  Object.entries(nodeNamesByDepth).forEach(([depth, nodes]) => {
+    const d = Number(depth);
+    const radius = BASE_RADIUS + d * RADIUS_STEP * Math.pow(RADIUS_DECAY, d);
+    const size = BASE_SIZE * Math.pow(SIZE_DECAY, d);
+
+    nodes.forEach(id => {
+      const angle = nodeAngles[id];
+      const x = CENTER.x + Math.cos(angle) * radius;
+      const y = CENTER.y + Math.sin(angle) * radius;
+
+      nodePositions[id] = { x, y };
+      createButton(x, y, id, size);
+    });
+  });
+
+  connections.forEach(([a, b]) => {
+    connect(nodePositions[a], nodePositions[b]);
+  });
+</script>
+
+</body>
+</html>
